@@ -1,8 +1,7 @@
 package com.nhnacademy.exam.hotel.controller;
 
-import org.springframework.stereotype.Component;
-
 import java.util.Objects;
+import org.springframework.stereotype.Component;
 
 @Component
 public class UserAuthzValidator {

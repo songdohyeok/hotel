@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>객실 검색</title>
+    <style>
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        .search-box { background: #f0f0f0; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .room-list {
+            height: 500px;
+            overflow-y: scroll;
+            border: 1px solid #ddd;
+            padding: 10px;
+        }
+        .room-card {
+            border: 1px solid #ccc;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .room-info h3 { margin: 0 0 5px 0; }
+        .btn-book {
+            background-color: #007bff; color: white;
+            border: none; padding: 10px 20px;
+            cursor: pointer; border-radius: 5px;
+        }
+        .btn-book:hover { background-color: #0056b3; }
+
+        .pagination { text-align: center; margin-top: 10px; }
+        .pagination button { padding: 5px 10px; margin: 0 5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔍 객실 검색</h1>
+
+    <div class="search-box">
+        <label>체크인: <input type="date" id="checkInDate"></label>
+        <label>체크아웃: <input type="date" id="checkOutDate"></label>
+        <label>인원: <input type="number" id="guestCount" value="2" min="1" style="width: 50px;"></label>
+        <button onclick="searchRooms(0)">검색하기</button>
+    </div>
+
+    <h3>검색 결과</h3>
+
+    <div id="roomList" class="room-list">
+        <p style="text-align: center; color: #999;">조건을 입력하고 검색 버튼을 눌러주세요.</p>
+    </div>
+
+    <div class="pagination">
+        <button id="prevBtn" onclick="changePage(-1)" disabled>이전</button>
+        <span id="pageInfo">1 / 1 페이지</span>
+        <button id="nextBtn" onclick="changePage(1)" disabled>다음</button>
+    </div>
+</div>
+
+<script>
+    const hotelId = 100;
+    document.getElementById('checkInDate').valueAsDate = new Date();
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById('checkOutDate').valueAsDate = tomorrow;
+
+    let currentPage = 0;
+    let totalPages = 0;
+    function searchRooms(page = 0) {
+        const checkIn = document.getElementById('checkInDate').value;
+        const checkOut = document.getElementById('checkOutDate').value;
+        const guests = document.getElementById('guestCount').value;
+
+        fetch(`/v1/hotel-api/rooms?hotelId=${hotelId}&checkInDate=${checkIn}&checkOutDate=${checkOut}&guestCount=${guests}&page=${page}`)
+            .then(res => res.json())
+            .then(data => {
+                const listDiv = document.getElementById('roomList');
+                listDiv.innerHTML = '';
+
+                const rooms = data.content;
+
+                currentPage = data.number;
+                totalPages = data.totalPages;
+
+                document.getElementById('pageInfo').innerText = (currentPage + 1) + " / " + (totalPages === 0 ? 1 : totalPages) + " 페이지";
+
+                document.getElementById('prevBtn').disabled = data.first;
+                document.getElementById('nextBtn').disabled = data.last;
+
+                if (rooms.length === 0) {
+                    listDiv.innerHTML = '<p style="text-align: center;">조건에 맞는 객실이 없습니다.</p>';
+                    return;
+                }
+
+                rooms.forEach(room => {
+                    const card = document.createElement('div');
+                    card.className = 'room-card';
+                    let viewName = 'City View';
+                    if (room.viewType == 1) viewName = 'Ocean View ';
+                    if (room.viewType == 2) viewName = 'Mountain View';
+
+                    card.innerHTML = `
+                        <div class="room-info">
+                            <h3>${room.name} (${room.floor}층)</h3>
+                            <p>
+                                <strong>${viewName}</strong> | 최대 ${room.capacity}명 |
+                                ${room.hasBathtub ? '욕조 있음 ' : '욕조 없음'}
+                            </p>
+                            <p style="color: #555; font-size: 0.9em;">
+                                비수기: <strong>${room.offPeakPrice.toLocaleString()}원</strong> /
+                                성수기: <strong>${room.peakPrice.toLocaleString()}원</strong>
+                            </p>
+                        </div>
+                        <button class="btn-book" onclick="bookRoom(${room.id})">예약하기</button>
+                    `;
+                    listDiv.appendChild(card);
+                });
+            })
+            .catch(err => alert('오류: ' + err));
+    }
+
+    function bookRoom(roomId) {
+        if (!confirm('이 객실로 예약하시겠습니까?')) return;
+
+        const checkIn = document.getElementById('checkInDate').value;
+        const checkOut = document.getElementById('checkOutDate').value;
+        const guests = document.getElementById('guestCount').value;
+
+        fetch(`/v1/hotel-api/hotels/${hotelId}/rooms/${roomId}/reservations`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                checkInDate: checkIn,
+                checkOutDate: checkOut,
+                guestCount: parseInt(guests)
+            })
+        })
+            .then(res => {
+                if (res.ok) return res.json();
+                return res.json().then(err => { throw new Error(err.errorMessage || '예약 실패'); });
+            })
+            .then(data => {
+                alert('예약 성공! 예약번호: ' + data.id);
+                window.location.href = '/my-reservations-view';
+            })
+            .catch(err => alert(err.message));
+    }
+
+    function changePage(delta) {
+        const newPage = currentPage + delta;
+        if (newPage >= 0 && newPage < totalPages) {
+            searchRooms(newPage);
+        }
+    }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+###
+POST http://localhost:8080/v1/hotel-api/hotels/100/rooms/1/reservations
+Content-Type: application/json
+Authorization: Bearer valid-token-for-user-1
+
+{
+  "checkInDate": "2025-12-24",
+  "checkOutDate": "2025-12-26",
+  "guestCount": 2
+}
